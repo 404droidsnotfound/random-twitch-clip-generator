@@ -17,6 +17,7 @@ window.CLIPROTATOR = {
 
   minutes: 10,            // minutes of clips once the scene goes live (0 = keep going until you switch scenes)
   finishLastClip: true,   // true = let the clip playing at the time limit finish; false = fade out right on time
+  startDelay: 0,          // seconds to wait after the scene goes live before the first clip (0 = start right away)
 
   /* ---- which clips ------------------------------------------------- */
 

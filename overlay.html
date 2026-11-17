@@ -12,7 +12,8 @@
     - "Refresh browser when scene becomes active"
   Then every time the scene goes live, the page reloads, asks Streamer.bot
   for a fresh random set of clips, and plays them back to back for the
-  number of minutes you set. No chat command needed.
+  number of minutes you set (after an optional startDelay in seconds).
+  No chat command needed.
 
   Settings live in config.js (same folder as this file) — edit that with
   config.html, not this file. The same names also work as URL query options
@@ -176,6 +177,8 @@
   var PASSWORD   = opt("password", "");
   var MINUTES    = num("minutes", 10, 0, 600);           // 0 = until the scene changes
   var FINISH_LAST = flag("finishLastClip", true);
+  var START_DELAY = num("startDelay", 0, 0, 3600);       // seconds of nothing before the first clip
+  var startAt = Date.now() + START_DELAY * 1000;
   var VOLUME     = num("volume", 0.6, 0, 1);
   var WIDTH      = Math.round(num("width", 1280, 320, 1920));
   var POSITION   = opt("position", "center");
@@ -319,13 +322,22 @@
   }
 
   function preloadNext() {
-    if (TEST) return;
+    if (TEST || finished) return;
     var next = peekNext();
     if (next && next !== current) attach(idle(), next);
   }
 
+  var delayTimer = null;
+
   function playNext() {
     if (finished) return;
+    // startDelay: clips load in the background meanwhile, so the first one
+    // is buffered and starts the instant the delay is up.
+    if (Date.now() < startAt) {
+      if (!delayTimer) delayTimer = setTimeout(playNext, startAt - Date.now());
+      preloadNext();
+      return;
+    }
     if (deadline && Date.now() >= deadline) { finish(); return; }
 
     var clip = takeNext();
@@ -521,6 +533,7 @@
     if (!payload || payload.requestId !== requestId) return; // another overlay's clips
     if (payload.type === "cliprotator.clip" && payload.clip && payload.clip.videoUrl) {
       clearTimeout(loadTimer);
+      if (!playlist.length) status(""); // clips are coming; don't sit on screen through a startDelay
       addClip(payload.clip);
     } else if (payload.type === "cliprotator.done") {
       loadDone = true;

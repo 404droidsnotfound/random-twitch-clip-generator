@@ -53,6 +53,7 @@ In Streamer.bot open **Servers/Clients → WebSocket Server**. It should be runn
 Double-click **`config.html`**. It opens in your browser as a settings page:
 
 - **How long to play clips**: type the minutes or click a preset (1 / 3 / 5 / 10 / 15 / 20 / 30). `0` means keep playing until you switch scenes.
+- **Wait before the first clip**: an optional delay in seconds after the scene goes live, with presets from 10 seconds to 5 minutes. Clips load during the wait, so the first one starts the moment it ends.
 - **Which clips**: your own channel by default. You can also set the order (random, most viewed, or newest), clip length limits, a date range, or featured clips only.
 - **Player**: position, width (1920 = full screen), volume, where the clip title shows, and a progress bar.
 - **Branding**: accent color and font, with a live preview.
@@ -80,6 +81,7 @@ In `config.html`, under **When the clips finish**, enter the exact name of any S
 | Setting | What it does | Default |
 | --- | --- | --- |
 | `minutes` | Minutes of clips once the scene goes live (`0` = until you switch scenes) | `10` |
+| `startDelay` | Seconds to wait after the scene goes live before the first clip. Clips load during the wait, so the first one starts instantly. The `minutes` timer starts with that first clip | `0` |
 | `finishLastClip` | `true` = the clip playing at the time limit finishes; `false` = fade out right on time | `true` |
 | `channel` | Whose clips. Empty = yours | `""` |
 | `order` | `random`, `popular` (most viewed first), `recent` (newest first) | `random` |

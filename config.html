@@ -197,6 +197,11 @@
             <span class="unit">minutes</span>
           </div>
           <div class="chips" id="minute-chips"></div>
+        </div>
+        <div class="field">
+          <label for="f-delay">Wait before the first clip <span class="hint">seconds after the scene goes live, 0 = start right away</span></label>
+          <input type="number" id="f-delay" min="0" max="3600" step="1" value="0" style="width: 110px;">
+          <div class="chips" id="delay-chips"></div>
           <div class="note" id="minutes-note"></div>
         </div>
         <div class="field">
@@ -406,6 +411,7 @@
     var e = existing;
     if (e.minutes        != null) $("f-minutes").value = e.minutes;
     if (e.finishLastClip != null) $("f-finish-last").checked = isTrue(e.finishLastClip);
+    if (e.startDelay     != null) $("f-delay").value = e.startDelay;
     if (e.channel        != null) $("f-channel").value = e.channel;
     if (e.order)                  setSeg("order-seg", e.order);
     if (e.maxClipSeconds != null) $("f-max").value = e.maxClipSeconds;
@@ -452,7 +458,8 @@
     return {
       minutes:        minutes,
       finishLastClip: $("f-finish-last").checked,
-      channel:        $("f-channel").value.trim().replace(/^@/, ""),
+      startDelay:     intIn("f-delay", 0, 0, 3600),
+      channel:       $("f-channel").value.trim().replace(/^@/, ""),
       order:          getSeg("order-seg", "random"),
       maxClipSeconds: intIn("f-max", 60, 0, 3600),
       minClipSeconds: intIn("f-min", 0, 0, 3600),
@@ -543,10 +550,21 @@
     document.querySelectorAll("#minute-chips button").forEach(function (b) {
       b.classList.toggle("active", +b.getAttribute("data-m") === v.minutes);
     });
+    document.querySelectorAll("#delay-chips button").forEach(function (b) {
+      b.classList.toggle("active", +b.getAttribute("data-s") === v.startDelay);
+    });
+    var when = v.startDelay > 0
+      ? "Clips start " + fmtSeconds(v.startDelay) + " after the scene goes live"
+      : "Clips start as soon as the scene goes live";
     $("minutes-note").textContent = v.minutes === 0
-      ? "0 = clips keep playing until you switch away from the scene."
-      : "Clips start as soon as the scene goes live and stop after " + fmtMinutes(v.minutes)
+      ? when + " and keep playing until you switch away from the scene."
+      : when + " and stop after " + fmtMinutes(v.minutes) + " of clips"
         + (v.finishLastClip ? " (once the clip playing at that point ends)." : ".");
+  }
+  function fmtSeconds(s) {
+    if (s < 60) return s + " second" + (s === 1 ? "" : "s");
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + " min" + (r ? " " + r + " s" : "");
   }
   function fmtMinutes(m) {
     var whole = Math.floor(m), half = m - whole >= 0.5;
@@ -581,6 +599,7 @@
       '',
       line("minutes", v.minutes, "minutes of clips once the scene goes live (0 = until you switch scenes)"),
       line("finishLastClip", v.finishLastClip, "true = let the last clip finish; false = fade out right on time"),
+      line("startDelay", v.startDelay, "seconds to wait after the scene goes live before the first clip (0 = none)"),
       '',
       '  /* ---- which clips ------------------------------------------------- */',
       '',
@@ -819,6 +838,15 @@
     b.textContent = m + " min";
     b.addEventListener("click", function () { $("f-minutes").value = m; updatePreview(); });
     $("minute-chips").appendChild(b);
+  });
+
+  [0, 10, 30, 60, 120, 300].forEach(function (s) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("data-s", s);
+    b.textContent = s === 0 ? "none" : s < 60 ? s + " sec" : (s / 60) + " min";
+    b.addEventListener("click", function () { $("f-delay").value = s; updatePreview(); });
+    $("delay-chips").appendChild(b);
   });
 
   ["#9146ff", "#ff4757", "#ffa502", "#2ed573", "#1e90ff", "#ff6b81", "#f1c40f", "#00d2d3", "#ffffff"].forEach(function (c) {
