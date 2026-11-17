@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to Clip Rotator. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.1.0] — 2026-11-17
+
+### Added
+- **Start delay** (`startDelay`, in seconds): after the scene goes live, wait this long before the first clip appears. Clips load during the wait, so the first one is already buffered and starts the moment the delay ends. The `minutes` timer starts with that first clip, so the delay doesn't use up clip time. Use it to line the player up with a timed cue elsewhere on the scene.
+- `config.html`: a **Wait before the first clip** field with presets (none, 10 sec, 30 sec, 1 min, 2 min, 5 min). The summary sentence under it now covers both the delay and the minutes.
+
+### Fixed
+- The grey "loading clips…" badge now disappears as soon as the first clip arrives. Before, with a start delay set, it stayed on screen for the whole wait.
+
+### Upgrading
+- Replace `overlay.html` and `config.html`, then open `config.html` and click **Save config.js** to add the new setting. An older `config.js` keeps working, with no delay. The Streamer.bot action didn't change, so re-importing `install.sb` is optional.
+
+## [1.0.0] — 2026-11-16
+
+First release.
+
+- Plays your Twitch clips back to back on a Starting Soon (or BRB / Ending) scene, for a set number of `minutes`. It starts by itself when the scene goes live; no chat command needed.
+- The Streamer.bot action **Clip Rotator - Load Clips** (`install.sb`) uses Streamer.bot's existing Twitch login, so there are no API keys. The overlay runs it over the WebSocket server.
+- Clip choice: random, most viewed first, or newest first. Filters for clip length, date range, featured clips only, and how many top clips to pick from.
+- Player: the next clip is preloaded and crossfades in. If there are fewer clips than the time set, they loop in a fresh order with no clip repeating back to back. Clips that won't play are skipped.
+- Option to let the last clip finish or fade out right on time, and to run a Streamer.bot action when the clips finish.
+- `config.html` settings page with a live preview and a connection test that also checks the action was imported. Test mode plays fake clips so you can position the player without Streamer.bot.
+- Your live `config.js` is git-ignored because it can hold your WebSocket password; defaults are in `config.example.js`.
+
+[1.1.0]: https://github.com/404droidsnotfound/obs-cliprotator/compare/e074a87...v1.1.0
+[1.0.0]: https://github.com/404droidsnotfound/obs-cliprotator/commit/e074a87
