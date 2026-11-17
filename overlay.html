@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip Rotator overlay</title>
+<!--
+  Clip Rotator — a self-running playlist of your Twitch clips for OBS.
+
+  Add this file as a Browser source (Local file) on your Starting Soon scene,
+  sized to your canvas (e.g. 1920x1080), with BOTH of these ticked:
+    - "Shutdown source when not visible"
+    - "Refresh browser when scene becomes active"
+  Then every time the scene goes live, the page reloads, asks Streamer.bot
+  for a fresh random set of clips, and plays them back to back for the
+  number of minutes you set. No chat command needed.
+
+  Settings live in config.js (same folder as this file) — edit that with
+  config.html, not this file. The same names also work as URL query options
+  (overlay.html?minutes=5&test=1) and take priority over config.js.
+-->
+<style>
+  :root {
+    --accent: #9146ff;
+    --accent-soft: #d6c7ff;
+    --card-w: 1280px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px;
+    pointer-events: none;
+  }
+  #stage.top          { align-items: flex-start; }
+  #stage.bottom       { align-items: flex-end; }
+  #stage.top-left     { align-items: flex-start; justify-content: flex-start; }
+  #stage.top-right    { align-items: flex-start; justify-content: flex-end; }
+  #stage.bottom-left  { align-items: flex-end;   justify-content: flex-start; }
+  #stage.bottom-right { align-items: flex-end;   justify-content: flex-end; }
+  #stage.edge         { padding: 0; }   /* width 1920: fill the canvas edge to edge */
+
+  #card {
+    width: var(--card-w);
+    max-width: 100%;
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+  #card.show { opacity: 1; transform: none; }
+
+  #frame {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0e0e10;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 3px var(--accent);
+  }
+  #stage.edge #frame { border-radius: 0; box-shadow: none; }
+
+  #screen { position: relative; aspect-ratio: 16/9; background: #000; overflow: hidden; }
+  #screen video {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: contain; background: #000;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  #screen video.active { opacity: 1; }
+
+  #progress {
+    position: absolute; left: 0; bottom: 0;
+    height: 4px; width: 0;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    z-index: 3;
+  }
+  .no-progress #progress { display: none; }
+
+  /* clip info — "below" (default): a banner under the video */
+  #info {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 18px;
+    background: linear-gradient(135deg, #1f1530 0%, #18181b 60%);
+    border-top: 2px solid var(--accent);
+    color: #efeff1;
+    transition: opacity 0.35s ease;
+  }
+  #info.swap { opacity: 0; }
+  #info .badge {
+    flex: none;
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #fff; background: var(--accent);
+    padding: 4px 9px; border-radius: 6px;
+  }
+  #info .text { min-width: 0; }
+  #title { font-size: 22px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #meta  { font-size: 14px; color: #adadb8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #meta b { color: var(--accent-soft); font-weight: 600; }
+
+  /* "overlay": a lower third on top of the video */
+  .info-overlay #info {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+    background: linear-gradient(0deg, rgba(10,10,14,.92) 0%, rgba(10,10,14,.6) 60%, rgba(10,10,14,0) 100%);
+    border-top: none;
+    padding: 40px 24px 18px;
+  }
+  .info-overlay #screen { position: relative; }
+  .info-none #info { display: none; }
+
+  #status {
+    position: fixed; top: 8px; left: 8px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; color: #efeff1;
+    background: rgba(20, 20, 24, 0.85);
+    border: 1px solid #3a3a40;
+    opacity: 0; transition: opacity 0.3s ease;
+    max-width: calc(100% - 16px);
+  }
+  #status.visible { opacity: 1; }
+  #status.bad { border-color: #e91916; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="card">
+      <div id="frame">
+        <div id="screen">
+          <video id="vA" playsinline preload="auto"></video>
+          <video id="vB" playsinline preload="auto"></video>
+          <div id="progress"></div>
+        </div>
+        <div id="info">
+          <div class="badge">Clip</div>
+          <div class="text">
+            <div id="title"></div>
+            <div id="meta"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="status"></div>
+
+<script src="config.js" onerror="window.CLIPROTATOR_NO_CONFIG = true"></script>
+<script>
+(function () {
+  "use strict";
+
+  var ACTION_NAME = "Clip Rotator - Load Clips"; // must match the imported Streamer.bot action
+
+  // ---------- settings: URL query > config.js > defaults ----------
+  var cfg = window.CLIPROTATOR || {};
+  var cfgBroken = !window.CLIPROTATOR && !window.CLIPROTATOR_NO_CONFIG;
+  var qs = new URLSearchParams(location.search);
+  function opt(name, fallback) {
+    var v = qs.get(name);
+    if (v !== null && v !== "") return v;
+    if (cfg[name] !== undefined && cfg[name] !== null && cfg[name] !== "") return String(cfg[name]);
+    return fallback;
+  }
+  function flag(name, fallback) {
+    var v = opt(name, fallback ? "true" : "false").toLowerCase();
+    return v === "1" || v === "true" || v === "yes";
+  }
+  function num(name, fallback, min, max) {
+    var v = parseFloat(opt(name, String(fallback)));
+    if (isNaN(v)) v = fallback;
+    return Math.min(max, Math.max(min, v));
+  }
+
+  var HOST       = opt("host", "127.0.0.1");
+  var PORT       = opt("port", "8080");
+  var PASSWORD   = opt("password", "");
+  var MINUTES    = num("minutes", 10, 0, 600);           // 0 = until the scene changes
+  var FINISH_LAST = flag("finishLastClip", true);
+  var VOLUME     = num("volume", 0.6, 0, 1);
+  var WIDTH      = Math.round(num("width", 1280, 320, 1920));
+  var POSITION   = opt("position", "center");
+  var INFO       = opt("info", "below");                 // below | overlay | none
+  var PROGRESS   = flag("progressBar", true);
+  var ACCENT     = opt("accent", "");
+  var FONT       = opt("font", "");
+  var ON_FINISH  = opt("onFinishAction", "");
+  var TEST       = flag("test", false);
+
+  // Passed straight through to the Streamer.bot action.
+  var CLIP_SETTINGS = {
+    minutes: MINUTES,
+    channel: opt("channel", ""),
+    order: opt("order", "random"),
+    maxClipSeconds: num("maxClipSeconds", 60, 0, 3600),
+    minClipSeconds: num("minClipSeconds", 0, 0, 3600),
+    days: num("days", 0, 0, 36500),
+    featuredOnly: flag("featuredOnly", false),
+    poolSize: num("poolSize", 100, 1, 500)
+  };
+
+  // ---------- layout & branding ----------
+  var root = document.documentElement;
+  var stage = document.getElementById("stage");
+  root.style.setProperty("--card-w", WIDTH + "px");
+  var stageClasses = [];
+  if (POSITION !== "center") stageClasses.push(POSITION);
+  if (WIDTH >= 1920) stageClasses.push("edge");
+  stage.className = stageClasses.join(" ");
+  document.body.classList.add("info-" + (INFO === "overlay" || INFO === "none" ? INFO : "below"));
+  if (!PROGRESS) document.body.classList.add("no-progress");
+
+  if (ACCENT) {
+    var probe = document.createElement("span");
+    probe.style.color = ACCENT;
+    if (probe.style.color) {
+      root.style.setProperty("--accent", ACCENT);
+      probe.style.display = "none";
+      document.body.appendChild(probe);
+      var rgb = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g);
+      document.body.removeChild(probe);
+      if (rgb && rgb.length >= 3) {
+        var tint = rgb.slice(0, 3).map(function (c) { return Math.round(+c + (255 - +c) * 0.6); });
+        root.style.setProperty("--accent-soft", "rgb(" + tint.join(",") + ")");
+      }
+    } else {
+      console.warn('Clip Rotator: accent "' + ACCENT + '" is not a valid CSS color — using the default');
+    }
+  }
+  if (FONT) {
+    var fam = FONT.trim().replace(/["']/g, "");
+    var fontLink = document.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = "https://fonts.googleapis.com/css2?family="
+      + encodeURIComponent(fam).replace(/%20/g, "+") + ":wght@400;600;700&display=swap";
+    document.head.appendChild(fontLink);
+    document.body.style.fontFamily = '"' + fam + '", "Segoe UI", system-ui, -apple-system, sans-serif';
+  }
+
+  var card     = document.getElementById("card");
+  var videos   = [document.getElementById("vA"), document.getElementById("vB")];
+  var progress = document.getElementById("progress");
+  var infoEl   = document.getElementById("info");
+  var titleEl  = document.getElementById("title");
+  var metaEl   = document.getElementById("meta");
+  var statusEl = document.getElementById("status");
+
+  function status(text, bad) {
+    if (!text && cfgBroken) {
+      text = "config.js has an error in it, so your settings are being ignored — re-save it from config.html";
+      bad = true;
+    }
+    if (!text) { statusEl.className = ""; return; }
+    statusEl.textContent = "Clip Rotator: " + text;
+    statusEl.className = "visible" + (bad ? " bad" : "");
+  }
+  status("");
+
+  // ---------- playlist ----------
+  var playlist = [];      // every clip we've received, for looping
+  var queue = [];         // what plays next
+  var loadDone = false;   // Streamer.bot has sent everything it's going to
+  var lastPlayed = null;
+  var deadline = 0;       // ms timestamp; 0 = not started / no limit
+  var finished = false;
+  var waiting = true;     // nothing playing, waiting for a clip to arrive
+  var failsInARow = 0;
+
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  // Ran out of new clips but there's still time left: go round again in a
+  // fresh order, never repeating the clip that just played.
+  function refill() {
+    if (queue.length || !loadDone || !playlist.length) return;
+    queue = shuffle(playlist.slice());
+    if (queue.length > 1 && queue[0] === lastPlayed) queue.push(queue.shift());
+  }
+  function peekNext() { refill(); return queue[0] || null; }
+  function takeNext() { refill(); return queue.shift() || null; }
+
+  function addClip(clip) {
+    playlist.push(clip);
+    queue.push(clip);
+    if (waiting && !finished) playNext();
+    else preloadNext();
+  }
+
+  // ---------- playback (two <video>s, so the next clip is preloaded) ----------
+  var cur = 0;            // index into videos[] of the visible one
+  var current = null;     // clip playing now
+  var clipTimer = null;   // safety / test-clip end timer
+  var clipStartedAt = 0;
+
+  var playEl = null;      // the <video> the current clip was given (may still be buffering)
+
+  // The element that's free for the next clip: not the one on screen, and not
+  // the one the current clip is starting up in.
+  function idle() {
+    if (playEl && current) return playEl === videos[0] ? videos[1] : videos[0];
+    return videos[1 - cur];
+  }
+
+  function attach(v, clip) {
+    if (v._clip === clip) return;
+    v._clip = clip;
+    if (clip._testStream) {
+      v.removeAttribute("src");
+      v.srcObject = clip._testStream;
+    } else {
+      v.srcObject = null;
+      v.src = clip.videoUrl;
+      v.load();
+    }
+  }
+
+  function preloadNext() {
+    if (TEST) return;
+    var next = peekNext();
+    if (next && next !== current) attach(idle(), next);
+  }
+
+  function playNext() {
+    if (finished) return;
+    if (deadline && Date.now() >= deadline) { finish(); return; }
+
+    var clip = takeNext();
+    if (!clip) { waiting = true; return; }   // more are on the way
+    waiting = false;
+
+    current = null;         // so idle() picks the free element, not the old clip's
+    var v = idle();
+    attach(v, clip);
+    playEl = v;
+    v.volume = VOLUME;
+    try { if (!clip._testStream) v.currentTime = 0; } catch (e) { /* not seekable yet */ }
+    current = clip;
+
+    var started = false;
+    function onPlaying() {
+      v.removeEventListener("playing", onPlaying);
+      if (started || current !== clip) return;
+      started = true;
+      failsInARow = 0;
+      var old = videos[cur];
+      cur = videos.indexOf(v);
+      v.classList.add("active");
+      old.classList.remove("active");
+      setTimeout(function () {
+        if (old === videos[cur]) return;
+        old.pause();
+      }, 600);
+      showInfo(clip);
+      clipStartedAt = Date.now();
+      lastPlayed = clip;
+      if (!card.classList.contains("show")) {
+        card.classList.add("show");
+        status("");
+      }
+      startClock();
+      preloadNext();
+    }
+    v.addEventListener("playing", onPlaying);
+
+    var p = v.play();
+    if (p && p.catch) p.catch(function (e) {
+      // A normal browser (not OBS) blocks autoplay with sound — retry muted
+      // so the overlay still works when you open it to check on it.
+      if (e && e.name === "NotAllowedError" && !v.muted) {
+        v.muted = true;
+        v.play().catch(function () { clipFailed(clip); });
+        return;
+      }
+      if (e && e.name === "AbortError") return;
+      clipFailed(clip);
+    });
+
+    // Bail out if 'ended' never fires (stall) — or end test clips on time.
+    var limit = clip._testStream
+      ? clip.duration * 1000
+      : ((clip.duration > 0 ? clip.duration : 30) + 8) * 1000;
+    clearTimeout(clipTimer);
+    clipTimer = setTimeout(function () { if (current === clip) clipEnded(); }, limit);
+  }
+
+  function clipEnded() {
+    clearTimeout(clipTimer);
+    current = null;
+    playNext();
+  }
+
+  function clipFailed(clip) {
+    if (current !== clip) return;
+    console.warn("Clip Rotator: clip failed to play, skipping", clip.id || clip.title);
+    playlist = playlist.filter(function (c) { return c !== clip; });
+    queue = queue.filter(function (c) { return c !== clip; });
+    failsInARow++;
+    if (failsInARow >= 5 && !playlist.length) {
+      status("none of the clips would play — check the Streamer.bot log for [ClipRotator]", true);
+    }
+    clearTimeout(clipTimer);
+    current = null;
+    setTimeout(playNext, 300);
+  }
+
+  videos.forEach(function (v) {
+    v.addEventListener("ended", function () {
+      if (v === videos[cur] && current && v._clip === current) clipEnded();
+    });
+    v.addEventListener("error", function () {
+      if (current && v._clip === current) clipFailed(current);
+      else v._clip = null; // a preload failed — it'll get another go when its turn comes
+    });
+  });
+
+  // ---------- the overall timer ----------
+  var finishTimer = null;
+  function startClock() {
+    if (deadline || MINUTES <= 0) return;
+    deadline = Date.now() + MINUTES * 60000;
+    // finishLastClip: let the clip that's playing at the deadline end on its
+    // own (checked in playNext). Otherwise fade out right on time.
+    if (!FINISH_LAST) finishTimer = setTimeout(finish, MINUTES * 60000);
+  }
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearTimeout(clipTimer);
+    clearTimeout(finishTimer);
+    card.classList.remove("show");
+    setTimeout(function () {
+      videos.forEach(function (v) { v.pause(); v.classList.remove("active"); });
+    }, 700);
+    if (ON_FINISH) runAction(ON_FINISH, "cr-finish", { rotatorFinished: "true" });
+  }
+
+  // ---------- clip info ----------
+  function compact(n) {
+    n = +n || 0;
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "K";
+    return String(n);
+  }
+  function showInfo(clip) {
+    if (INFO === "none") return;
+    infoEl.classList.add("swap");
+    setTimeout(function () {
+      titleEl.textContent = clip.title || "Untitled clip";
+      metaEl.innerHTML = "";
+      var bits = [];
+      if (clip.creator) bits.push(["clipped by ", clip.creator]);
+      if (clip.game) bits.push(["", clip.game]);
+      if (clip.views) bits.push(["", compact(clip.views) + " views"]);
+      if (clip.createdAt) {
+        var d = new Date(clip.createdAt);
+        if (!isNaN(d)) bits.push(["", d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })]);
+      }
+      bits.forEach(function (b, i) {
+        if (i) metaEl.appendChild(document.createTextNode("  ·  "));
+        if (b[0]) metaEl.appendChild(document.createTextNode(b[0]));
+        var el = document.createElement(i === 0 && clip.creator ? "b" : "span");
+        el.textContent = b[1];
+        metaEl.appendChild(el);
+      });
+      infoEl.classList.remove("swap");
+    }, 350);
+  }
+
+  (function tick() {
+    if (current && PROGRESS) {
+      var v = videos[cur];
+      var frac = 0;
+      if (current._testStream) frac = (Date.now() - clipStartedAt) / (current.duration * 1000);
+      else if (v.duration > 0) frac = v.currentTime / v.duration;
+      progress.style.width = Math.min(100, Math.max(0, frac * 100)) + "%";
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  // ---------- Streamer.bot WebSocket ----------
+  var ws = null;
+  var retryMs = 1000;
+  var requestId = null;
+  var loadTimer = null;
+
+  function send(obj) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+  }
+  function runAction(name, id, args) {
+    send({ request: "DoAction", id: id, action: { name: name }, args: args || {} });
+  }
+
+  function ready() {
+    // Without this subscription, Streamer.bot 1.x never sends us broadcasts.
+    send({ request: "Subscribe", id: "cr-sub", events: { General: ["Custom"] } });
+    if (!playlist.length && !finished) requestClips();
+  }
+
+  function requestClips() {
+    requestId = "cr-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    loadDone = false;
+    runAction(ACTION_NAME, "cr-load", {
+      rotatorRequest: requestId,
+      rotatorConfig: JSON.stringify(CLIP_SETTINGS)
+    });
+    status("loading clips…");
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(function () {
+      if (!playlist.length && !finished) {
+        status("no clips arrived — check the Streamer.bot log for [ClipRotator] lines", true);
+      }
+    }, 30000);
+  }
+
+  function handle(payload) {
+    if (!payload || payload.requestId !== requestId) return; // another overlay's clips
+    if (payload.type === "cliprotator.clip" && payload.clip && payload.clip.videoUrl) {
+      clearTimeout(loadTimer);
+      addClip(payload.clip);
+    } else if (payload.type === "cliprotator.done") {
+      loadDone = true;
+      console.log("Clip Rotator: received " + payload.count + " clips (~" + Math.round(payload.seconds / 60) + " min)");
+      if (waiting && !finished) playNext();
+      else preloadNext();
+    } else if (payload.type === "cliprotator.error") {
+      clearTimeout(loadTimer);
+      loadDone = true;
+      status(payload.message || "Streamer.bot couldn't load clips", true);
+    }
+  }
+
+  function connect() {
+    try {
+      ws = new WebSocket("ws://" + HOST + ":" + PORT + "/");
+    } catch (e) {
+      scheduleRetry();
+      return;
+    }
+    ws.onopen = function () { retryMs = 1000; };
+    ws.onmessage = function (ev) {
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+
+      if (msg.authentication && msg.authentication.challenge) {
+        if (!PASSWORD) {
+          status("Streamer.bot wants a password — add it in config.html, or untick Authentication on the WebSocket server", true);
+          return;
+        }
+        authenticate(msg.authentication.salt, msg.authentication.challenge);
+        return;
+      }
+      if (msg.request === "Hello") { ready(); return; }
+      if (msg.id === "cr-auth") {
+        if (msg.status === "ok") ready();
+        else status("wrong WebSocket password", true);
+        return;
+      }
+      if (msg.id === "cr-load") {
+        if (msg.status !== "ok") {
+          status('couldn\'t run the Streamer.bot action "' + ACTION_NAME + '" — did you import install.sb?', true);
+        }
+        return;
+      }
+      if (msg.id === "cr-finish") {
+        if (msg.status !== "ok") status('couldn\'t run your finish action "' + ON_FINISH + '" — check the name', true);
+        return;
+      }
+
+      var payload = msg;
+      if (msg.event && msg.event.source === "General" && msg.event.type === "Custom" && msg.data) {
+        payload = msg.data;
+      }
+      handle(payload);
+    };
+    ws.onclose = function (ev) {
+      if (finished) return; // done for this scene; don't nag
+      if (ev && ev.code === 4009) {
+        status(PASSWORD ? "wrong WebSocket password"
+          : "Streamer.bot wants a password — add it in config.html", true);
+      } else if (ev && ev.code >= 4000 && ev.reason) {
+        status("Streamer.bot closed the connection: " + ev.reason, true);
+      } else if (!playlist.length) {
+        status("can't reach Streamer.bot — is the WebSocket Server running? (Servers/Clients → WebSocket Server)", true);
+      }
+      scheduleRetry();
+    };
+    ws.onerror = function () { /* onclose follows */ };
+  }
+
+  function scheduleRetry() {
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, 10000);
+  }
+
+  // ---------- WebSocket auth (SHA-256 in plain JS: OBS local files have no crypto.subtle) ----------
+  function bytesToB64(arr) {
+    var bin = "";
+    for (var i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+    return btoa(bin);
+  }
+  var SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  function sha256js(bytes) {
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var len = bytes.length;
+    var padded = new Uint8Array((((len + 8) >> 6) << 6) + 64);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    var dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, Math.floor((len * 8) / 0x100000000));
+    dv.setUint32(padded.length - 4, (len * 8) >>> 0);
+    var w = new Array(64);
+    for (var off = 0; off < padded.length; off += 64) {
+      var i;
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+      for (i = 16; i < 64; i++) {
+        var s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+        var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = new Uint8Array(32);
+    var odv = new DataView(out.buffer);
+    for (var j = 0; j < 8; j++) odv.setUint32(j * 4, H[j]);
+    return out;
+  }
+  function sha256b64(str) {
+    var bytes = new TextEncoder().encode(str);
+    if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
+      return crypto.subtle.digest("SHA-256", bytes).then(function (buf) {
+        return bytesToB64(new Uint8Array(buf));
+      });
+    }
+    return Promise.resolve(bytesToB64(sha256js(bytes)));
+  }
+  function authenticate(salt, challenge) {
+    try {
+      sha256b64(PASSWORD + salt).then(function (secret) {
+        return sha256b64(secret + challenge);
+      }).then(function (auth) {
+        send({ request: "Authenticate", id: "cr-auth", authentication: auth });
+      }).catch(fail);
+    } catch (e) { fail(e); }
+    function fail(e) {
+      console.error("Clip Rotator: auth failed", e);
+      status("authentication error — see console", true);
+    }
+  }
+
+  // ---------- test mode: fake clips, no Streamer.bot needed ----------
+  var TEST_GAMES = ["Just Chatting", "Elden Ring", "Minecraft", "Valorant", "Stardew Valley", "Hades II"];
+  var TEST_COLORS = ["#9146ff", "#ff4757", "#2ed573", "#1e90ff", "#ffa502", "#00d2d3"];
+  function makeTestClip(n) {
+    var canvas = document.createElement("canvas");
+    canvas.width = 1280; canvas.height = 720;
+    var ctx = canvas.getContext("2d");
+    var color = TEST_COLORS[n % TEST_COLORS.length];
+    var t0 = performance.now();
+    (function draw(now) {
+      var t = (now - t0) / 1000;
+      var g = ctx.createLinearGradient(0, 0, 1280, 720);
+      g.addColorStop(0, "#1f1530");
+      g.addColorStop(1, "#0e0e10");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1280, 720);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(640 + Math.cos(t * 1.5) * 300, 360 + Math.sin(t * 2.1) * 160, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#efeff1";
+      ctx.textAlign = "center";
+      ctx.font = "bold 72px 'Segoe UI', sans-serif";
+      ctx.fillText("Test clip #" + (n + 1), 640, 330);
+      ctx.font = "28px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#adadb8";
+      ctx.fillText("your real clips play here — turn test mode off when you're happy", 640, 400);
+      requestAnimationFrame(draw);
+    })(t0);
+    return {
+      id: "test-" + n,
+      title: ["That one insane clutch", "Chat made me do it", "We do not talk about this", "Perfectly timed", "The scream heard round the world", "GG no re"][n % 6],
+      creator: "SomeViewer" + (n + 1),
+      game: TEST_GAMES[n % TEST_GAMES.length],
+      views: Math.round(Math.random() * 20000),
+      createdAt: new Date(Date.now() - n * 86400000 * 9).toISOString(),
+      duration: 8,
+      videoUrl: "test",
+      _testStream: canvas.captureStream(30)
+    };
+  }
+
+  if (TEST) {
+    status("TEST MODE — fake clips, " + (MINUTES > 0 ? MINUTES + " min" : "no time limit") + ". Turn off in config.html.");
+    requestId = "test";
+    var testCount = 6, sentTest = 0;
+    (function sendOne() {
+      handle({ type: "cliprotator.clip", requestId: "test", clip: makeTestClip(sentTest++) });
+      if (sentTest < testCount) setTimeout(sendOne, 400);
+      else handle({ type: "cliprotator.done", requestId: "test", count: testCount, seconds: testCount * 8 });
+    })();
+  } else {
+    connect();
+  }
+
+  // for automated testing
+  window.__clipRotator = {
+    state: function () {
+      return { playlist: playlist.length, queue: queue.length, loadDone: loadDone, finished: finished,
+               waiting: waiting, current: current && current.title, deadline: deadline };
+    }
+  };
+})();
+</script>
+</body>
+</html>

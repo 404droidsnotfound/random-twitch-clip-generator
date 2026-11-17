@@ -1,0 +1,5 @@
+.claude/
+_decoded-install.json
+
+# your live settings (may contain your Streamer.bot password) -- see config.example.js
+config.js

@@ -1,0 +1,132 @@
+# obs-cliprotator
+
+**Your Twitch clips, back to back, on your Starting Soon scene — automatically.**
+
+When the scene goes live in OBS, Clip Rotator picks a random set of your clips and plays them one after another for the number of minutes you choose, then fades out. No chat command, no button: switching to the scene is the trigger.
+
+Built on the same plumbing as [streamerbot-soclip](../streamerbot-soclip): Streamer.bot already has your Twitch login, so there are no API keys or developer accounts to set up.
+
+---
+
+## How it works
+
+```
+OBS switches to Starting Soon
+  └─ browser source reloads overlay.html
+       └─ overlay connects to Streamer.bot (WebSocket) and runs the
+          "Clip Rotator - Load Clips" action, passing your config.js settings
+            └─ action fetches your clips from Twitch, shuffles them, and sends
+               enough to cover your minutes back to the overlay, one at a time
+                 └─ overlay plays them back to back (next clip preloaded,
+                    crossfaded), stops when the time is up
+```
+
+- The first clip starts within a second or two. The rest keep loading in the background while it plays.
+- If you have fewer clips than the time you asked for, they loop in a fresh order, and the same clip never plays twice in a row.
+- A clip that fails to play is skipped.
+
+---
+
+## Install (~5 minutes)
+
+### 1. Import into Streamer.bot
+
+1. In Streamer.bot click **Import**, drag in `install.sb`, then click **Import**.
+2. You now have an action called **Clip Rotator - Load Clips** (group *Clip Rotator*). It has **no triggers on purpose**, because the overlay runs it. Don't rename it.
+
+### 2. Make sure the WebSocket server is on
+
+In Streamer.bot open **Servers/Clients → WebSocket Server**. It should be running (tick **Auto Start**). Note the port if it isn't `8080`, and the password if **Authentication** is ticked.
+
+### 3. Add the overlay to your Starting Soon scene
+
+1. Keep `overlay.html`, `config.html` and your `config.js` **together in one folder** that won't move. (No `config.js` yet? Copy `config.example.js` to `config.js`, or let `config.html` save one in Step 4. `config.js` is git-ignored because it can hold your WebSocket password.)
+2. In OBS, on your Starting Soon scene: **Sources → + → Browser**, and name it `Clip Rotator`.
+3. Tick **Local file** and pick `overlay.html`. Set Width × Height to your canvas size (usually `1920 × 1080`).
+4. Tick both of these. **They are what make it start on its own:**
+   - ✅ **Shutdown source when not visible**
+   - ✅ **Refresh browser when scene becomes active**
+5. *(Recommended)* Tick **Control audio via OBS** so clip audio shows up in your mixer.
+
+### 4. Set your minutes (and anything else)
+
+Double-click **`config.html`**. It opens in your browser as a settings page:
+
+- **How long to play clips**: type the minutes or click a preset (1 / 3 / 5 / 10 / 15 / 20 / 30). `0` means keep playing until you switch scenes.
+- **Which clips**: your own channel by default. You can also set the order (random, most viewed, or newest), clip length limits, a date range, or featured clips only.
+- **Player**: position, width (1920 = full screen), volume, where the clip title shows, and a progress bar.
+- **Branding**: accent color and font, with a live preview.
+- **⚡ Test connection**: checks the port and password, *and* that the action was imported.
+- **💾 Save config.js**: save it over the old one next to `overlay.html`.
+
+Then in OBS: right-click the source → **Properties** → **Refresh cache of current page**.
+
+> Tip: tick **Test mode** in `config.html` to play fake clips without Streamer.bot, so you can position and size the player. Turn it off when you're done.
+
+### 5. Try it
+
+Switch to your Starting Soon scene. Clips should appear within a few seconds.
+
+---
+
+## Optional: do something when the clips finish
+
+In `config.html`, under **When the clips finish**, enter the exact name of any Streamer.bot action. The overlay runs it when the time is up. For example, make an action with an **OBS → Set Active Scene** sub-action that switches you to your live scene.
+
+---
+
+## Settings reference (`config.js`)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `minutes` | Minutes of clips once the scene goes live (`0` = until you switch scenes) | `10` |
+| `finishLastClip` | `true` = the clip playing at the time limit finishes; `false` = fade out right on time | `true` |
+| `channel` | Whose clips. Empty = yours | `""` |
+| `order` | `random`, `popular` (most viewed first), `recent` (newest first) | `random` |
+| `maxClipSeconds` / `minClipSeconds` | Skip clips longer / shorter than this (`0` = no limit) | `60` / `0` |
+| `days` | Only clips from the last N days (`0` = all time) | `0` |
+| `featuredOnly` | Only clips you've marked Featured on Twitch | `false` |
+| `poolSize` | How many of your top clips to choose from (1–500) | `100` |
+| `position` | `center`, `top`, `bottom`, `top-left`, `top-right`, `bottom-left`, `bottom-right` | `center` |
+| `width` | Player width in px (320–1920) | `1280` |
+| `volume` | 0.0–1.0 | `0.6` |
+| `info` | Clip title / clipper / game / views: `below`, `overlay`, `none` | `below` |
+| `progressBar` | Thin progress bar along the bottom of the video | `true` |
+| `accent`, `font` | Branding: any CSS color, any Google Font name | purple, system |
+| `port`, `password`, `host` | Streamer.bot WebSocket server | `8080`, `""`, `127.0.0.1` |
+| `onFinishAction` | Streamer.bot action to run when clips finish | `""` |
+| `test` | Fake clips, no Streamer.bot needed | `false` |
+
+Every setting also works as a URL option on the source (untick *Local file* and use `file:///C:/path/overlay.html?minutes=5&test=1`). URL options win over `config.js`.
+
+---
+
+## If something doesn't work
+
+The overlay shows a small badge in its top-left corner that says what's wrong. Fix what it says and the badge disappears.
+
+| Badge / symptom | Try this |
+| --- | --- |
+| *can't reach Streamer.bot* | WebSocket Server isn't running, or the port is wrong. Use **⚡ Test connection** in `config.html`. |
+| *couldn't run the Streamer.bot action* | `install.sb` isn't imported, or the action was renamed. It must be called exactly **Clip Rotator - Load Clips**. |
+| *no clips matched your settings* | Loosen the filters: a longer `maxClipSeconds`, `days: 0`, `featuredOnly: false`. |
+| *no clips arrived* | Check the Streamer.bot **Logs** tab for `[ClipRotator]` lines. Is Streamer.bot connected to Twitch? |
+| Clips don't start when I switch scenes | Make sure **Refresh browser when scene becomes active** is ticked on the source (Step 3). |
+| Clips play every time but are always the same | They're random each load. If your pool is tiny, raise `poolSize` or widen `days`. |
+| Silent | Check **Control audio via OBS**, the mixer, and `volume`. |
+| Changed settings, nothing happened | OBS caches the page: source **Properties** → **Refresh cache of current page**. |
+
+> **About clip playback:** Twitch has no official API for clip video files. Clip Rotator gets them the same way SoClip does, through Twitch's own web player endpoint, and repairs itself automatically if Twitch changes its client ID. If Twitch makes a bigger change, clips that can't be loaded are skipped, and the `[ClipRotator]` log line explains why.
+
+---
+
+<details>
+<summary><strong>For maintainers</strong></summary>
+
+- `streamer-bot/clip-rotator.cs`: the action code. This is the source of truth.
+- `overlay.html`: the OBS browser source. Connects and authenticates, subscribes to `General/Custom`, sends `DoAction` with `rotatorRequest` (a per-load id) and `rotatorConfig` (JSON settings), and plays the `cliprotator.clip` / `cliprotator.done` / `cliprotator.error` broadcasts that match its request id.
+- `config.js` / `config.html`: settings file and its point-and-click builder. Keep the builder's generated template in sync with `config.js`.
+- `install.sb`: **generated**. Rebuild with `tools/build-install-sb.ps1 -Version X.Y.Z`.
+- `tools/compile-check.ps1`: compiles the `.cs` with the C# 5 compiler against a stub of the CPH API. Run it after any change.
+
+</details>

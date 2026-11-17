@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip Rotator — settings</title>
+<!--
+  Clip Rotator settings builder.
+
+  Double-click this file (it opens in your browser), fill in the form, and
+  click "Save config.js" — it writes a perfectly-formed config.js so you
+  never have to hand-edit one.
+
+  Keep this file in the same folder as overlay.html and config.js: that way
+  it pre-fills the form from your current settings.
+-->
+<style>
+  :root {
+    --purple: #9146ff;
+    --bg: #0e0e10;
+    --panel: #18181b;
+    --panel-2: #1f1f23;
+    --line: #2e2e35;
+    --text: #efeff1;
+    --muted: #adadb8;
+    --good: #2ecc71;
+    --bad: #ff5252;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh; padding: 28px 20px 60px;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+
+  header { margin-bottom: 22px; }
+  header h1 { font-size: 26px; font-weight: 700; }
+  header h1 .so { color: var(--purple); }
+  header p { color: var(--muted); margin-top: 4px; font-size: 14px; }
+  #loaded-note {
+    display: none; margin-top: 10px; padding: 8px 12px;
+    background: rgba(46, 204, 113, .08); border: 1px solid rgba(46, 204, 113, .35);
+    border-radius: 8px; font-size: 13px; color: var(--good);
+  }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .panel + .panel { margin-top: 20px; }
+  .panel h2 {
+    font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--purple); margin-bottom: 14px;
+  }
+  .panel.hero { border-color: var(--purple); box-shadow: 0 0 0 1px rgba(145,70,255,.25) inset; }
+
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .field .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .field .note { font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 5px; }
+  input[type="text"], input[type="number"], input[type="password"], select {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font-size: 14px; padding: 9px 11px; outline: none; font-family: inherit;
+  }
+  input:focus, select:focus { border-color: var(--purple); }
+  input.invalid { border-color: var(--bad); }
+  input[type="checkbox"] { accent-color: var(--purple); margin-right: 8px; }
+
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+
+  /* minutes */
+  .minutes-row { display: flex; align-items: center; gap: 14px; }
+  .minutes-row input[type="number"] { width: 110px; flex: none; font-size: 26px; font-weight: 700; text-align: center; padding: 6px 8px; }
+  .minutes-row .unit { font-size: 16px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chips button, .seg button {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+    color: var(--muted); font-size: 12px; padding: 6px 12px; cursor: pointer; font-family: inherit;
+  }
+  .chips button:hover, .seg button:hover { border-color: var(--purple); color: var(--text); }
+  .chips button.active, .seg button.active { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { border-radius: 8px; padding: 8px 12px; }
+
+  /* position picker */
+  .pos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pos-grid button {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--muted); font-size: 12px; padding: 10px 4px; cursor: pointer; font-family: inherit;
+  }
+  .pos-grid button:hover { border-color: var(--purple); color: var(--text); }
+  .pos-grid button.active { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  .pos-grid .spacer { visibility: hidden; }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--purple); }
+  .slider-row output { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+
+  .accent-row { display: flex; gap: 10px; align-items: center; }
+  .accent-row input[type="color"] {
+    width: 46px; height: 38px; padding: 2px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .accent-row input[type="text"] { flex: 1; }
+  .swatches { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .swatches button { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(255,255,255,.18); cursor: pointer; }
+  .swatches button:hover { transform: scale(1.12); }
+
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  details[open] summary { margin-bottom: 12px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; background: var(--purple);
+    border: none; border-radius: 9px; color: #fff; font-size: 14px; font-weight: 600;
+    padding: 11px 18px; cursor: pointer; font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.secondary { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+  .btn.secondary:hover { border-color: var(--purple); filter: none; }
+
+  #test-status { margin-top: 10px; font-size: 13px; min-height: 18px; }
+  #test-status.ok  { color: var(--good); }
+  #test-status.err { color: var(--bad); }
+
+  /* preview: a scaled 1920x1080 canvas */
+  #preview-box { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  #preview-canvas {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;
+    background: radial-gradient(1400px 760px at 30% 0%, #221638, #131318 70%);
+    display: flex; align-items: center; justify-content: center; padding: 40px;
+  }
+  #preview-canvas.top          { align-items: flex-start; }
+  #preview-canvas.bottom       { align-items: flex-end; }
+  #preview-canvas.top-left     { align-items: flex-start; justify-content: flex-start; }
+  #preview-canvas.top-right    { align-items: flex-start; justify-content: flex-end; }
+  #preview-canvas.bottom-left  { align-items: flex-end;   justify-content: flex-start; }
+  #preview-canvas.bottom-right { align-items: flex-end;   justify-content: flex-end; }
+  #preview-canvas.edge         { padding: 0; }
+  #preview-canvas .label { position: absolute; top: 24px; right: 32px; font-size: 40px; color: #3a3a44; font-weight: 700; letter-spacing: .1em; }
+
+  #pcard { max-width: 100%; }
+  #pframe {
+    position: relative; border-radius: 14px; overflow: hidden; background: #0e0e10;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55), 0 0 0 3px var(--p-accent, #9146ff);
+  }
+  .edge #pframe { border-radius: 0; box-shadow: none; }
+  #pvideo {
+    position: relative; aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #19122b, #0b0b0e); color: #5e5e6a; font-size: 42px; letter-spacing: .04em;
+  }
+  #pprogress { position: absolute; left: 0; bottom: 0; height: 4px; width: 38%; background: var(--p-accent, #9146ff); z-index: 3; }
+  #pinfo {
+    display: flex; align-items: center; gap: 14px; padding: 12px 18px;
+    background: linear-gradient(135deg, #1f1530 0%, #18181b 60%);
+    border-top: 2px solid var(--p-accent, #9146ff);
+    font-family: var(--p-font, "Segoe UI", system-ui, sans-serif);
+  }
+  .info-overlay #pinfo {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; border-top: none; padding: 40px 24px 18px;
+    background: linear-gradient(0deg, rgba(10,10,14,.92) 0%, rgba(10,10,14,.6) 60%, rgba(10,10,14,0) 100%);
+  }
+  .info-none #pinfo { display: none; }
+  #pinfo .badge { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--p-accent, #9146ff); padding: 4px 9px; border-radius: 6px; }
+  #ptitle { font-size: 22px; font-weight: 700; line-height: 1.25; color: #efeff1; }
+  #pmeta { font-size: 14px; color: #adadb8; margin-top: 2px; }
+  #pmeta b { color: var(--p-soft, #d6c7ff); font-weight: 600; }
+
+  #actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  #save-status { margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 18px; }
+  #save-status.ok { color: var(--good); }
+  #output {
+    display: none; width: 100%; margin-top: 12px; background: var(--panel-2); color: var(--muted);
+    border: 1px solid var(--line); border-radius: 8px; font-family: Consolas, monospace; font-size: 12px;
+    padding: 10px; height: 180px; white-space: pre; overflow: auto;
+  }
+  .steps { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .steps b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="so">Clip Rotator</span> settings</h1>
+    <p>Your clips, back to back, every time your Starting Soon scene goes live. Set it up here, save, done.</p>
+    <div id="loaded-note">Loaded your current settings from config.js ✓</div>
+  </header>
+
+  <div class="grid">
+    <div><!-- left column -->
+      <div class="panel hero">
+        <h2>How long to play clips</h2>
+        <div class="field">
+          <div class="minutes-row">
+            <input type="number" id="f-minutes" min="0" max="600" step="0.5" value="10">
+            <span class="unit">minutes</span>
+          </div>
+          <div class="chips" id="minute-chips"></div>
+          <div class="note" id="minutes-note"></div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="f-finish-last" checked>Let the last clip finish <span class="hint">otherwise fade out right on time</span></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Which clips</h2>
+        <div class="field">
+          <label for="f-channel">Channel <span class="hint">leave empty for your own</span></label>
+          <input type="text" id="f-channel" placeholder="your channel" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>Order</label>
+          <div class="seg" id="order-seg">
+            <button type="button" data-v="random" class="active">🎲 Random</button>
+            <button type="button" data-v="popular">🔥 Most viewed first</button>
+            <button type="button" data-v="recent">🆕 Newest first</button>
+          </div>
+        </div>
+        <div class="field row">
+          <div>
+            <label for="f-max">Longest clip <span class="hint">seconds, 0 = any</span></label>
+            <input type="number" id="f-max" min="0" max="3600" value="60">
+          </div>
+          <div>
+            <label for="f-min">Shortest clip <span class="hint">seconds, 0 = any</span></label>
+            <input type="number" id="f-min" min="0" max="3600" value="0">
+          </div>
+        </div>
+        <details>
+          <summary>More clip filters</summary>
+          <div class="field">
+            <label for="f-days">Only clips from the last <span class="hint">days, 0 = all time</span></label>
+            <input type="number" id="f-days" min="0" max="36500" value="0">
+          </div>
+          <div class="field">
+            <label for="f-pool">Pick from your top <span class="hint">clips (1–500)</span></label>
+            <input type="number" id="f-pool" min="1" max="500" value="100">
+          </div>
+          <div class="field">
+            <label><input type="checkbox" id="f-featured">Featured clips only <span class="hint">the ones you've starred on Twitch</span></label>
+          </div>
+        </details>
+      </div>
+
+      <div class="panel">
+        <h2>Player position &amp; size</h2>
+        <div class="field">
+          <label>Where the player sits</label>
+          <div class="pos-grid" id="pos-grid">
+            <button data-pos="top-left">top left</button>
+            <button data-pos="top">top</button>
+            <button data-pos="top-right">top right</button>
+            <button class="spacer" tabindex="-1"></button>
+            <button data-pos="center" class="active">center</button>
+            <button class="spacer" tabindex="-1"></button>
+            <button data-pos="bottom-left">bottom left</button>
+            <button data-pos="bottom">bottom</button>
+            <button data-pos="bottom-right">bottom right</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-width">Player width <span class="hint">1920 = full screen</span></label>
+          <div class="slider-row">
+            <input type="range" id="f-width" min="320" max="1920" step="10" value="1280">
+            <output id="o-width">1280 px</output>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-volume">Clip volume</label>
+          <div class="slider-row">
+            <input type="range" id="f-volume" min="0" max="1" step="0.05" value="0.6">
+            <output id="o-volume">60%</output>
+          </div>
+        </div>
+        <div class="field">
+          <label>Clip title &amp; who clipped it</label>
+          <div class="seg" id="info-seg">
+            <button type="button" data-v="below" class="active">Banner below</button>
+            <button type="button" data-v="overlay">On the video</button>
+            <button type="button" data-v="none">Hidden</button>
+          </div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="f-progress" checked>Progress bar</label>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="f-test">Test mode <span class="hint">fake clips so you can position the player — turn off when done</span></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Branding</h2>
+        <div class="field">
+          <label for="f-accent-text">Accent color <span class="hint">frame, badge &amp; highlights</span></label>
+          <div class="accent-row">
+            <input type="color" id="f-accent-pick" value="#9146ff">
+            <input type="text" id="f-accent-text" value="#9146ff" spellcheck="false">
+          </div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <div class="field">
+          <label for="f-font">Font <span class="hint">any <a href="https://fonts.google.com" target="_blank" style="color: var(--purple);">Google Font</a> name, or one installed on your PC</span></label>
+          <input type="text" id="f-font" list="font-list" placeholder="leave empty for the standard font" spellcheck="false">
+          <datalist id="font-list">
+            <option>Poppins</option><option>Montserrat</option><option>Oswald</option>
+            <option>Bebas Neue</option><option>Bangers</option><option>Lobster</option>
+            <option>Pacifico</option><option>Comic Neue</option><option>Press Start 2P</option>
+            <option>Orbitron</option><option>Russo One</option><option>Luckiest Guy</option>
+          </datalist>
+        </div>
+      </div>
+    </div>
+
+    <div><!-- right column -->
+      <div class="panel">
+        <h2>Live preview <span style="color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400;">— your 1920×1080 canvas</span></h2>
+        <div id="preview-box">
+          <div id="preview-canvas">
+            <div class="label">STARTING SOON</div>
+            <div id="pcard">
+              <div id="pframe">
+                <div id="pvideo">your clips play here<div id="pprogress"></div></div>
+                <div id="pinfo">
+                  <div class="badge">Clip</div>
+                  <div>
+                    <div id="ptitle">That one insane clutch</div>
+                    <div id="pmeta">clipped by <b>SomeViewer</b>  ·  Elden Ring  ·  12K views  ·  Mar 4, 2026</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Connection to Streamer.bot</h2>
+        <div class="field row">
+          <div>
+            <label for="f-port">Port <span class="hint">Servers/Clients → WebSocket Server</span></label>
+            <input type="number" id="f-port" min="1" max="65535" value="8080">
+          </div>
+          <div>
+            <label for="f-host">Host <span class="hint">leave as-is unless remote</span></label>
+            <input type="text" id="f-host" value="127.0.0.1">
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-password">Password <span class="hint">only if "Authentication" is ticked</span></label>
+          <input type="password" id="f-password" autocomplete="off" placeholder="leave empty if Authentication is off">
+        </div>
+        <button class="btn secondary" id="btn-test" type="button">⚡ Test connection</button>
+        <div id="test-status"></div>
+      </div>
+
+      <div class="panel">
+        <h2>When the clips finish <span style="color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400;">— optional</span></h2>
+        <div class="field">
+          <label for="f-finish-action">Run this Streamer.bot action <span class="hint">exact name; empty = just fade out</span></label>
+          <input type="text" id="f-finish-action" placeholder="e.g. Switch to Live scene" spellcheck="false">
+          <div class="note">Handy for an action that switches OBS to your live scene once the clips are done.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Save</h2>
+        <div class="steps">
+          <b>1.</b> Click <b>Save config.js</b> and save it <b>next to overlay.html</b> (replace the old one).<br>
+          <b>2.</b> In OBS: right-click the Clip Rotator source → <b>Properties</b> → <b>Refresh cache of current page</b>.
+        </div>
+        <div id="actions">
+          <button class="btn" id="btn-save" type="button">💾 Save config.js</button>
+          <button class="btn secondary" id="btn-copy" type="button">📋 Copy instead</button>
+        </div>
+        <div id="save-status"></div>
+        <textarea id="output" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var existing = (typeof window.CLIPROTATOR === "object" && window.CLIPROTATOR) || {};
+  if (window.CLIPROTATOR) $("loaded-note").style.display = "block";
+
+  function isTrue(v) { return v === true || v === "true" || v === 1 || v === "1"; }
+  function setSeg(id, value) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-v") === value);
+    });
+  }
+  function getSeg(id, fallback) {
+    var b = document.querySelector("#" + id + " button.active");
+    return b ? b.getAttribute("data-v") : fallback;
+  }
+
+  // ---------- prefill from an existing config.js ----------
+  function prefill() {
+    var e = existing;
+    if (e.minutes        != null) $("f-minutes").value = e.minutes;
+    if (e.finishLastClip != null) $("f-finish-last").checked = isTrue(e.finishLastClip);
+    if (e.channel        != null) $("f-channel").value = e.channel;
+    if (e.order)                  setSeg("order-seg", e.order);
+    if (e.maxClipSeconds != null) $("f-max").value = e.maxClipSeconds;
+    if (e.minClipSeconds != null) $("f-min").value = e.minClipSeconds;
+    if (e.days           != null) $("f-days").value = e.days;
+    if (e.poolSize       != null) $("f-pool").value = e.poolSize;
+    if (e.featuredOnly   != null) $("f-featured").checked = isTrue(e.featuredOnly);
+    if (e.width          != null) $("f-width").value = e.width;
+    if (e.volume         != null) $("f-volume").value = e.volume;
+    if (e.info)                   setSeg("info-seg", e.info);
+    if (e.progressBar    != null) $("f-progress").checked = isTrue(e.progressBar);
+    if (e.test           != null) $("f-test").checked = isTrue(e.test);
+    if (e.font           != null) $("f-font").value = e.font;
+    if (e.port           != null) $("f-port").value = e.port;
+    if (e.host           != null) $("f-host").value = e.host;
+    if (e.password       != null) $("f-password").value = e.password;
+    if (e.onFinishAction != null) $("f-finish-action").value = e.onFinishAction;
+    if (e.accent) {
+      $("f-accent-text").value = e.accent;
+      var hex = toHex(e.accent);
+      if (hex) $("f-accent-pick").value = hex;
+    }
+    if (e.position) {
+      document.querySelectorAll("#pos-grid button[data-pos]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-pos") === e.position);
+      });
+    }
+  }
+
+  function intIn(id, fallback, min, max) {
+    var v = parseFloat($(id).value);
+    if (isNaN(v)) v = fallback;
+    return Math.min(max, Math.max(min, Math.round(v)));
+  }
+  function activePos() {
+    var b = document.querySelector("#pos-grid button.active");
+    return b ? b.getAttribute("data-pos") : "center";
+  }
+  function readForm() {
+    var minutes = parseFloat($("f-minutes").value);
+    if (isNaN(minutes)) minutes = 10;
+    minutes = Math.min(600, Math.max(0, Math.round(minutes * 2) / 2));
+    var accent = $("f-accent-text").value.trim();
+    return {
+      minutes:        minutes,
+      finishLastClip: $("f-finish-last").checked,
+      channel:        $("f-channel").value.trim().replace(/^@/, ""),
+      order:          getSeg("order-seg", "random"),
+      maxClipSeconds: intIn("f-max", 60, 0, 3600),
+      minClipSeconds: intIn("f-min", 0, 0, 3600),
+      days:           intIn("f-days", 0, 0, 36500),
+      featuredOnly:   $("f-featured").checked,
+      poolSize:       intIn("f-pool", 100, 1, 500),
+      position:       activePos(),
+      width:          intIn("f-width", 1280, 320, 1920),
+      volume:         Math.min(1, Math.max(0, parseFloat($("f-volume").value) || 0)),
+      info:           getSeg("info-seg", "below"),
+      progressBar:    $("f-progress").checked,
+      accent:         validColor(accent) ? accent : "#9146ff",
+      font:           $("f-font").value.trim(),
+      port:           intIn("f-port", 8080, 1, 65535),
+      password:       $("f-password").value,
+      host:           $("f-host").value.trim() || "127.0.0.1",
+      onFinishAction: $("f-finish-action").value.trim(),
+      test:           $("f-test").checked
+    };
+  }
+
+  // ---------- color helpers ----------
+  function validColor(c) {
+    if (!c) return false;
+    var s = new Option().style;
+    s.color = c;
+    return s.color !== "";
+  }
+  function toRgb(c) {
+    var probe = document.createElement("span");
+    probe.style.color = c;
+    probe.style.display = "none";
+    document.body.appendChild(probe);
+    var m = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g);
+    document.body.removeChild(probe);
+    return m ? m.slice(0, 3).map(Number) : null;
+  }
+  function toHex(c) {
+    if (!validColor(c)) return null;
+    var rgb = toRgb(c);
+    if (!rgb) return null;
+    return "#" + rgb.map(function (n) { return ("0" + Math.round(n).toString(16)).slice(-2); }).join("");
+  }
+
+  // ---------- live preview ----------
+  var fontLink = null;
+  function updatePreview() {
+    var v = readForm();
+    var root = document.documentElement;
+
+    root.style.setProperty("--p-accent", v.accent);
+    var rgb = toRgb(v.accent);
+    if (rgb) {
+      var tint = rgb.map(function (c) { return Math.round(c + (255 - c) * 0.6); });
+      root.style.setProperty("--p-soft", "rgb(" + tint.join(",") + ")");
+    }
+    $("f-accent-text").classList.toggle("invalid", !validColor($("f-accent-text").value.trim()));
+
+    if (v.font) {
+      var fam = v.font.replace(/["']/g, "");
+      if (!fontLink || fontLink.getAttribute("data-fam") !== fam) {
+        if (fontLink) fontLink.remove();
+        fontLink = document.createElement("link");
+        fontLink.rel = "stylesheet";
+        fontLink.setAttribute("data-fam", fam);
+        fontLink.href = "https://fonts.googleapis.com/css2?family="
+          + encodeURIComponent(fam).replace(/%20/g, "+") + ":wght@400;600;700&display=swap";
+        document.head.appendChild(fontLink);
+      }
+      root.style.setProperty("--p-font", '"' + fam + '", "Segoe UI", system-ui, sans-serif');
+    } else {
+      root.style.removeProperty("--p-font");
+    }
+
+    var canvas = $("preview-canvas");
+    var cls = [];
+    if (v.position !== "center") cls.push(v.position);
+    if (v.width >= 1920) cls.push("edge");
+    cls.push("info-" + v.info);
+    canvas.className = cls.join(" ");
+    $("pcard").style.width = v.width + "px";
+    $("pprogress").style.display = v.progressBar ? "" : "none";
+    canvas.style.transform = "scale(" + ($("preview-box").clientWidth / 1920) + ")";
+
+    $("o-width").textContent = v.width + " px";
+    $("o-volume").textContent = Math.round(v.volume * 100) + "%";
+
+    document.querySelectorAll("#minute-chips button").forEach(function (b) {
+      b.classList.toggle("active", +b.getAttribute("data-m") === v.minutes);
+    });
+    $("minutes-note").textContent = v.minutes === 0
+      ? "0 = clips keep playing until you switch away from the scene."
+      : "Clips start as soon as the scene goes live and stop after " + fmtMinutes(v.minutes)
+        + (v.finishLastClip ? " (once the clip playing at that point ends)." : ".");
+  }
+  function fmtMinutes(m) {
+    var whole = Math.floor(m), half = m - whole >= 0.5;
+    if (!whole) return "30 seconds";
+    return whole + (half ? "½" : "") + " minute" + (m === 1 ? "" : "s");
+  }
+
+  // ---------- generate config.js ----------
+  function pad(s, n) { while (s.length < n) s += " "; return s; }
+  function line(key, value, comment) {
+    return "  " + pad(key + ": " + value + ",", 24) + "// " + comment;
+  }
+  function buildConfig(v) {
+    var J = JSON.stringify;
+    return [
+      '/* ===================================================================',
+      '   Clip Rotator settings',
+      '   ===================================================================',
+      '   Generated by config.html on ' + new Date().toLocaleDateString() + ' -- re-open config.html any',
+      '   time to change these with a friendly UI (it reads this file).',
+      '',
+      '   Hand-editing works too: edit a value, save, then refresh the source',
+      '   in OBS: right-click the Clip Rotator source -> Properties ->',
+      '   "Refresh cache of current page".',
+      '',
+      '   Keep this file in the SAME FOLDER as overlay.html.',
+      '   =================================================================== */',
+      '',
+      'window.CLIPROTATOR = {',
+      '',
+      '  /* ---- how long to play clips ------------------------------------- */',
+      '',
+      line("minutes", v.minutes, "minutes of clips once the scene goes live (0 = until you switch scenes)"),
+      line("finishLastClip", v.finishLastClip, "true = let the last clip finish; false = fade out right on time"),
+      '',
+      '  /* ---- which clips ------------------------------------------------- */',
+      '',
+      line("channel", J(v.channel), "whose clips -- empty = your own channel"),
+      line("order", J(v.order), "random, popular (most viewed first), recent (newest first)"),
+      line("maxClipSeconds", v.maxClipSeconds, "skip clips longer than this (0 = any length)"),
+      line("minClipSeconds", v.minClipSeconds, "skip clips shorter than this (0 = any length)"),
+      line("days", v.days, "only clips from the last N days (0 = all time)"),
+      line("featuredOnly", v.featuredOnly, "true = only clips marked Featured on Twitch"),
+      line("poolSize", v.poolSize, "how many of your top clips to pick from (1-500)"),
+      '',
+      '  /* ---- how the player looks ----------------------------------------- */',
+      '',
+      line("position", J(v.position), "center, top, bottom, top-left, top-right, bottom-left, bottom-right"),
+      line("width", v.width, "player width in pixels (320-1920; 1920 = full screen)"),
+      line("volume", v.volume, "clip volume: 0.0 (mute) to 1.0 (full)"),
+      line("info", J(v.info), "clip title & who clipped it: below, overlay, none"),
+      line("progressBar", v.progressBar, "thin bar showing progress through the current clip"),
+      '',
+      '  /* ---- branding ----------------------------------------------------- */',
+      '',
+      line("accent", J(v.accent), "frame + highlight color"),
+      line("font", J(v.font), "Google Font name or installed font; empty = standard"),
+      '',
+      '  /* ---- Streamer.bot connection -------------------------------------- */',
+      '',
+      line("port", v.port, "WebSocket Server port"),
+      line("password", J(v.password), 'only if "Authentication" is ticked'),
+      line("host", J(v.host), "only if Streamer.bot runs on a different computer"),
+      '',
+      '  /* ---- when the time is up (optional) ------------------------------- */',
+      '',
+      line("onFinishAction", J(v.onFinishAction), "Streamer.bot action to run when clips finish; empty = none"),
+      '',
+      '  /* ---- test mode: fake clips, no Streamer.bot needed ---------------- */',
+      '',
+      '  test: ' + v.test,
+      '',
+      '};',
+      ''
+    ].join("\n");
+  }
+
+  // ---------- save / copy ----------
+  function setSaveStatus(text, ok) {
+    var el = $("save-status");
+    el.textContent = text;
+    el.className = ok ? "ok" : "";
+  }
+  async function save() {
+    var content = buildConfig(readForm());
+    if (window.showSaveFilePicker) {
+      try {
+        var handle = await window.showSaveFilePicker({
+          suggestedName: "config.js",
+          types: [{ description: "JavaScript config", accept: { "text/javascript": [".js"] } }]
+        });
+        var writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        setSaveStatus("Saved ✓ — now refresh the browser source in OBS (Properties → Refresh cache of current page).", true);
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    var blob = new Blob([content], { type: "text/javascript" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "config.js";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setSaveStatus("Downloaded ✓ — move it next to overlay.html (replace the old one), then refresh the source in OBS.", true);
+  }
+  function copy() {
+    var content = buildConfig(readForm());
+    var out = $("output");
+    out.style.display = "block";
+    out.value = content;
+    out.select();
+    var done = function () {
+      setSaveStatus("Copied ✓ — paste it into config.js (replacing everything), save, then refresh the source in OBS.", true);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(content).then(done, function () { document.execCommand("copy"); done(); });
+    } else {
+      document.execCommand("copy");
+      done();
+    }
+  }
+
+  // ---------- test connection (also checks the action is imported) ----------
+  function bytesToB64(arr) {
+    var bin = "";
+    for (var i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+    return btoa(bin);
+  }
+  var SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  function sha256js(bytes) {
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var len = bytes.length;
+    var padded = new Uint8Array((((len + 8) >> 6) << 6) + 64);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    var dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, Math.floor((len * 8) / 0x100000000));
+    dv.setUint32(padded.length - 4, (len * 8) >>> 0);
+    var w = new Array(64);
+    for (var off = 0; off < padded.length; off += 64) {
+      var i;
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+      for (i = 16; i < 64; i++) {
+        var s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+        var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = new Uint8Array(32);
+    var odv = new DataView(out.buffer);
+    for (var j = 0; j < 8; j++) odv.setUint32(j * 4, H[j]);
+    return out;
+  }
+  function sha256b64(str) {
+    var bytes = new TextEncoder().encode(str);
+    if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
+      return crypto.subtle.digest("SHA-256", bytes).then(function (buf) {
+        return bytesToB64(new Uint8Array(buf));
+      });
+    }
+    return Promise.resolve(bytesToB64(sha256js(bytes)));
+  }
+
+  var ACTION_NAME = "Clip Rotator - Load Clips";
+  var testWs = null;
+  function setTestStatus(text, cls) {
+    var el = $("test-status");
+    el.textContent = text;
+    el.className = cls || "";
+  }
+  function testConnection() {
+    var v = readForm();
+    setTestStatus("connecting to ws://" + v.host + ":" + v.port + " …");
+    try { if (testWs) testWs.close(); } catch (e) {}
+    var done = false;
+    var ws;
+    function finish(ok, text) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      setTestStatus(text, ok ? "ok" : "err");
+      try { ws.close(); } catch (e) {}
+    }
+    var timer = setTimeout(function () {
+      finish(false, "no response — is Streamer.bot's WebSocket Server running on that host/port?");
+    }, 6000);
+    try {
+      ws = testWs = new WebSocket("ws://" + v.host + ":" + v.port + "/");
+    } catch (e) {
+      finish(false, "couldn't open a connection: " + e.message);
+      return;
+    }
+    // Once connected, check the imported action exists.
+    function checkAction() {
+      ws.send(JSON.stringify({ request: "GetActions", id: "cfg-actions" }));
+    }
+    ws.onmessage = function (ev) {
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg.authentication && msg.authentication.challenge) {
+        if (!v.password) {
+          finish(false, "the server wants a password — fill in the Password field (or untick Authentication in Streamer.bot)");
+          return;
+        }
+        sha256b64(v.password + msg.authentication.salt).then(function (secret) {
+          return sha256b64(secret + msg.authentication.challenge);
+        }).then(function (auth) {
+          ws.send(JSON.stringify({ request: "Authenticate", id: "cfg-auth", authentication: auth }));
+        }).catch(function (e) {
+          finish(false, "couldn't compute the auth hash: " + e.message);
+        });
+        return;
+      }
+      if (msg.request === "Hello") { checkAction(); return; }
+      if (msg.id === "cfg-auth") {
+        if (msg.status === "ok") checkAction();
+        else finish(false, "wrong password");
+        return;
+      }
+      if (msg.id === "cfg-actions") {
+        var actions = msg.actions || [];
+        var found = actions.some(function (a) { return a.name === ACTION_NAME; });
+        var finishName = v.onFinishAction;
+        var finishFound = !finishName || actions.some(function (a) { return a.name === finishName; });
+        if (!found) finish(false, 'connected, but the "' + ACTION_NAME + '" action isn\'t there — import install.sb into Streamer.bot');
+        else if (!finishFound) finish(false, 'connected ✓ — but there\'s no action called "' + finishName + '" (check the "when the clips finish" name)');
+        else finish(true, "connected ✓ and the Clip Rotator action is installed — you're all set");
+        return;
+      }
+    };
+    ws.onclose = function (ev) {
+      if (done) return;
+      if (ev && ev.code === 4009) finish(false, v.password ? "wrong password" : "the server wants a password — fill in the Password field");
+      else if (ev && ev.code >= 4000 && ev.reason) finish(false, "Streamer.bot closed the connection: " + ev.reason);
+      else finish(false, "couldn't reach Streamer.bot — check that the WebSocket Server is running on that host/port");
+    };
+    ws.onerror = function () { /* onclose follows */ };
+  }
+
+  // ---------- wire up ----------
+  [1, 3, 5, 10, 15, 20, 30].forEach(function (m) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("data-m", m);
+    b.textContent = m + " min";
+    b.addEventListener("click", function () { $("f-minutes").value = m; updatePreview(); });
+    $("minute-chips").appendChild(b);
+  });
+
+  ["#9146ff", "#ff4757", "#ffa502", "#2ed573", "#1e90ff", "#ff6b81", "#f1c40f", "#00d2d3", "#ffffff"].forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.style.background = c;
+    b.title = c;
+    b.addEventListener("click", function () {
+      $("f-accent-text").value = c;
+      $("f-accent-pick").value = toHex(c) || "#9146ff";
+      updatePreview();
+    });
+    $("swatches").appendChild(b);
+  });
+
+  document.querySelectorAll("#pos-grid button[data-pos]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("#pos-grid button[data-pos]").forEach(function (x) { x.classList.remove("active"); });
+      b.classList.add("active");
+      updatePreview();
+    });
+  });
+  ["order-seg", "info-seg"].forEach(function (id) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.addEventListener("click", function () { setSeg(id, b.getAttribute("data-v")); updatePreview(); });
+    });
+  });
+
+  $("f-accent-pick").addEventListener("input", function () {
+    $("f-accent-text").value = $("f-accent-pick").value;
+    updatePreview();
+  });
+  $("f-accent-text").addEventListener("input", function () {
+    var hex = toHex($("f-accent-text").value.trim());
+    if (hex) $("f-accent-pick").value = hex;
+    updatePreview();
+  });
+
+  document.querySelectorAll("input").forEach(function (el) {
+    el.addEventListener("input", updatePreview);
+    el.addEventListener("change", updatePreview);
+  });
+
+  $("btn-test").addEventListener("click", testConnection);
+  $("btn-save").addEventListener("click", save);
+  $("btn-copy").addEventListener("click", copy);
+  window.addEventListener("resize", updatePreview);
+
+  window.__clipRotatorConfigTool = { readForm: readForm, buildConfig: buildConfig };
+
+  prefill();
+  updatePreview();
+})();
+</script>
+</body>
+</html>
