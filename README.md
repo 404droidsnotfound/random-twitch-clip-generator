@@ -82,7 +82,19 @@ Switch to the scene. Clips should appear within a few seconds (after your delay,
 
 ## Using it on more than one scene
 
-Repeat Step 3 on each scene, for example Starting Soon and BRB. Add a **new** Browser source each time instead of reusing the existing one, so each scene starts its own fresh set of clips.
+There are two ways to do this, depending on what should happen when you switch straight from one clip scene to another, for example from Starting Soon to BRB.
+
+### Keep the clips going across scenes (one shared source)
+
+Set up the source on your first scene (Step 3). On each other scene, use **Sources → + → Browser → Add Existing** and pick that same source.
+
+- Switching straight between these scenes doesn't interrupt anything: the current clip carries on where it was.
+- **The timer carries on too.** If your minutes run out on Starting Soon, switching straight to BRB won't start more clips. Set the minutes to `0` to keep clips playing until you leave these scenes.
+- Going to a scene without the source, such as your live scene, and coming back starts a fresh set of clips.
+
+### Start fresh on each scene (separate sources)
+
+Repeat Step 3 on each scene, creating a **new** Browser source each time. Each scene then has its own clips, timer and delay.
 
 - **Same settings everywhere:** point every source at the same `overlay.html`.
 - **Different settings per scene:** make a copy of the folder for each scene, and use the `config.html` in that copy to save its settings. For example, Starting Soon could play 10 minutes after a 30-second delay, while BRB uses `0` minutes to keep playing until you're back.
