@@ -8,8 +8,8 @@ using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-// Clip Rotator — a self-running playlist of your Twitch clips for a
-// "Starting Soon" (or BRB / Ending) scene.
+// Clip Rotator — a self-running playlist of your Twitch clips for
+// any OBS scene (Starting Soon, BRB, Ending...).
 //
 // You never trigger this action yourself. The overlay (overlay.html) calls it
 // over Streamer.bot's WebSocket server ("DoAction") the moment its OBS scene

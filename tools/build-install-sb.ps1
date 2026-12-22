@@ -28,7 +28,7 @@ $export = [ordered]@{
         name           = "install.sb"
         author         = "404DroidsNotFound"
         version        = $Version
-        description    = "Clip Rotator - self-running clip playlist for your Starting Soon scene"
+        description    = "Clip Rotator - self-running Twitch clip playlist for any OBS scene"
         autoRunAction  = $null
         minimumVersion = $null
     }

@@ -1,8 +1,8 @@
 # Clip Rotator
 
-**Your Twitch clips, back to back, on your Starting Soon scene — automatically.**
+**Your Twitch clips, back to back, on any OBS scene — automatically.**
 
-When the scene goes live in OBS, Clip Rotator picks a random set of your clips and plays them one after another for the number of minutes you choose, then fades out. No chat command, no button: switching to the scene is the trigger.
+Put it on your Starting Soon, BRB or Ending scene, or anywhere else you want content to keep flowing while you're away. When you switch to that scene in OBS, Clip Rotator picks a random set of your clips and plays them one after another for the number of minutes you choose, then fades out. No chat command, no button: switching to the scene is the trigger.
 
 It runs through [Streamer.bot](https://streamer.bot), which already has your Twitch login, so there are no API keys or developer accounts to set up.
 
@@ -20,7 +20,7 @@ It runs through [Streamer.bot](https://streamer.bot), which already has your Twi
 ## How it works
 
 ```
-OBS switches to Starting Soon
+OBS switches to a scene with Clip Rotator on it
   └─ browser source reloads overlay.html
        └─ overlay connects to Streamer.bot (WebSocket) and runs the
           "Clip Rotator - Load Clips" action, passing your config.js settings
@@ -48,10 +48,10 @@ OBS switches to Starting Soon
 
 In Streamer.bot open **Servers/Clients → WebSocket Server**. It should be running (tick **Auto Start**). Note the port if it isn't `8080`, and the password if **Authentication** is ticked.
 
-### 3. Add the overlay to your Starting Soon scene
+### 3. Add the overlay to a scene
 
 1. Keep `overlay.html`, `config.html` and your `config.js` **together in one folder** that won't move. (No `config.js` yet? Copy `config.example.js` to `config.js`, or let `config.html` save one in Step 4. **Don't share your `config.js`**: it can hold your WebSocket password, which is why it's git-ignored.)
-2. In OBS, on your Starting Soon scene: **Sources → + → Browser**, and name it `Clip Rotator`.
+2. In OBS, on the scene where you want clips: **Sources → + → Browser**, and name it `Clip Rotator`.
 3. Tick **Local file** and pick `overlay.html`. Set Width × Height to your canvas size (usually `1920 × 1080`).
 4. Tick both of these. **They are what make it start on its own:**
    - ✅ **Shutdown source when not visible**
@@ -76,7 +76,16 @@ Then in OBS: right-click the source → **Properties** → **Refresh cache of cu
 
 ### 5. Try it
 
-Switch to your Starting Soon scene. Clips should appear within a few seconds.
+Switch to the scene. Clips should appear within a few seconds (after your delay, if you set one).
+
+---
+
+## Using it on more than one scene
+
+Repeat Step 3 on each scene, for example Starting Soon and BRB. Add a **new** Browser source each time instead of reusing the existing one, so each scene starts its own fresh set of clips.
+
+- **Same settings everywhere:** point every source at the same `overlay.html`.
+- **Different settings per scene:** make a copy of the folder for each scene, and use the `config.html` in that copy to save its settings. For example, Starting Soon could play 10 minutes after a 30-second delay, while BRB uses `0` minutes to keep playing until you're back.
 
 ---
 
