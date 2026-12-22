@@ -2,6 +2,17 @@
 
 All notable changes to Clip Rotator. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] — 2026-12-22
+
+First public release. The overlay, settings page and Streamer.bot action work exactly as in 1.1.0.
+
+### Added
+- MIT license.
+- README: what you need, how to download it, and a notice that clip playback is unofficial.
+
+### Upgrading
+- Nothing to do if you're already on 1.1.0. `install.sb` only has a new version label.
+
 ## [1.1.0] — 2026-11-17
 
 ### Added
@@ -26,5 +37,6 @@ First release.
 - `config.html` settings page with a live preview and a connection test that also checks the action was imported. Test mode plays fake clips so you can position the player without Streamer.bot.
 - Your live `config.js` is git-ignored because it can hold your WebSocket password; defaults are in `config.example.js`.
 
+[1.1.1]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/c827ca2...v1.1.1
 [1.1.0]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/e074a87...c827ca2
 [1.0.0]: https://github.com/404droidsnotfound/random-twitch-clip-generator/commit/e074a87
