@@ -26,5 +26,5 @@ First release.
 - `config.html` settings page with a live preview and a connection test that also checks the action was imported. Test mode plays fake clips so you can position the player without Streamer.bot.
 - Your live `config.js` is git-ignored because it can hold your WebSocket password; defaults are in `config.example.js`.
 
-[1.1.0]: https://github.com/404droidsnotfound/obs-cliprotator/compare/e074a87...v1.1.0
-[1.0.0]: https://github.com/404droidsnotfound/obs-cliprotator/commit/e074a87
+[1.1.0]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/e074a87...c827ca2
+[1.0.0]: https://github.com/404droidsnotfound/random-twitch-clip-generator/commit/e074a87

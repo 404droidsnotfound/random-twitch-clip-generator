@@ -1,10 +1,19 @@
-# obs-cliprotator
+# Clip Rotator
 
 **Your Twitch clips, back to back, on your Starting Soon scene — automatically.**
 
 When the scene goes live in OBS, Clip Rotator picks a random set of your clips and plays them one after another for the number of minutes you choose, then fades out. No chat command, no button: switching to the scene is the trigger.
 
-Built on the same plumbing as [streamerbot-soclip](../streamerbot-soclip): Streamer.bot already has your Twitch login, so there are no API keys or developer accounts to set up.
+It runs through [Streamer.bot](https://streamer.bot), which already has your Twitch login, so there are no API keys or developer accounts to set up.
+
+**You need:**
+
+- [OBS Studio](https://obsproject.com)
+- [Streamer.bot](https://streamer.bot), connected to your Twitch account
+- Some clips on your Twitch channel
+
+> [!IMPORTANT]
+> **Clip playback is unofficial.** Twitch has no official API for clip video files, so Clip Rotator gets them through the undocumented endpoint that Twitch's own web player uses. Twitch could change or block it at any time, and using it may not be allowed by Twitch's terms. Use it at your own risk. This project is not affiliated with or endorsed by Twitch, OBS or Streamer.bot.
 
 ---
 
@@ -29,10 +38,11 @@ OBS switches to Starting Soon
 
 ## Install (~5 minutes)
 
-### 1. Import into Streamer.bot
+### 1. Download it and import into Streamer.bot
 
-1. In Streamer.bot click **Import**, drag in `install.sb`, then click **Import**.
-2. You now have an action called **Clip Rotator - Load Clips** (group *Clip Rotator*). It has **no triggers on purpose**, because the overlay runs it. Don't rename it.
+1. On this page click **Code → Download ZIP**, then unzip it into a folder that won't move.
+2. In Streamer.bot click **Import**, drag in `install.sb`, then click **Import**.
+3. You now have an action called **Clip Rotator - Load Clips** (group *Clip Rotator*). It has **no triggers on purpose**, because the overlay runs it. Don't rename it.
 
 ### 2. Make sure the WebSocket server is on
 
@@ -40,7 +50,7 @@ In Streamer.bot open **Servers/Clients → WebSocket Server**. It should be runn
 
 ### 3. Add the overlay to your Starting Soon scene
 
-1. Keep `overlay.html`, `config.html` and your `config.js` **together in one folder** that won't move. (No `config.js` yet? Copy `config.example.js` to `config.js`, or let `config.html` save one in Step 4. `config.js` is git-ignored because it can hold your WebSocket password.)
+1. Keep `overlay.html`, `config.html` and your `config.js` **together in one folder** that won't move. (No `config.js` yet? Copy `config.example.js` to `config.js`, or let `config.html` save one in Step 4. **Don't share your `config.js`**: it can hold your WebSocket password, which is why it's git-ignored.)
 2. In OBS, on your Starting Soon scene: **Sources → + → Browser**, and name it `Clip Rotator`.
 3. Tick **Local file** and pick `overlay.html`. Set Width × Height to your canvas size (usually `1920 × 1080`).
 4. Tick both of these. **They are what make it start on its own:**
@@ -118,7 +128,15 @@ The overlay shows a small badge in its top-left corner that says what's wrong. F
 | Silent | Check **Control audio via OBS**, the mixer, and `volume`. |
 | Changed settings, nothing happened | OBS caches the page: source **Properties** → **Refresh cache of current page**. |
 
-> **About clip playback:** Twitch has no official API for clip video files. Clip Rotator gets them the same way SoClip does, through Twitch's own web player endpoint, and repairs itself automatically if Twitch changes its client ID. If Twitch makes a bigger change, clips that can't be loaded are skipped, and the `[ClipRotator]` log line explains why.
+> **If clips stop loading altogether:** Twitch may have changed its web player endpoint (see the note at the top). Clip Rotator tries to recover by itself if only Twitch's client ID changed. After a bigger change, clips that can't be loaded are skipped, and the `[ClipRotator]` log line explains why.
+
+---
+
+## License
+
+[MIT](LICENSE). Use it, change it and share it; just keep the copyright notice. The license covers this project's code, not the clips it plays or your use of Twitch.
+
+See [CHANGELOG.md](CHANGELOG.md) for what's new in each version.
 
 ---
 
