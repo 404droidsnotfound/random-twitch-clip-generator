@@ -2,6 +2,14 @@
 
 All notable changes to Clip Rotator. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.3] — 2026-12-22
+
+### Changed
+- README: the section on using more than one scene now covers both setups. Share one Browser source to keep the clips going when you switch straight between scenes, or use separate sources to start fresh on each one. It also explains that a shared source keeps its timer running.
+
+### Upgrading
+- Nothing to do if you're already on 1.1.0 or later. `install.sb` only has a new version label.
+
 ## [1.1.2] — 2026-12-22
 
 ### Changed
@@ -46,6 +54,7 @@ First release.
 - `config.html` settings page with a live preview and a connection test that also checks the action was imported. Test mode plays fake clips so you can position the player without Streamer.bot.
 - Your live `config.js` is git-ignored because it can hold your WebSocket password; defaults are in `config.example.js`.
 
+[1.1.3]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/c827ca2...v1.1.1
 [1.1.0]: https://github.com/404droidsnotfound/random-twitch-clip-generator/compare/e074a87...c827ca2
